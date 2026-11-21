@@ -106,7 +106,7 @@ RUN apt-get -y install libzstd-dev && \
     git clone https://github.com/UIUC-PPL/charm charm_src/charm && \
     cd charm_src/charm && \
     git checkout 69c48ad848a26455a33ee736f45c3ef7d64e101b && \
-    cd src/libs/ck-libs/io && curl -O -L https://github.com/charmplusplus/charm/blob/69c48ad848a26455a33ee736f45c3ef7d64e101b/src/libs/ck-libs/io/fs_parameters.c && cd ../../../.. && \
+    cd src/libs/ck-libs/io && curl -O -L https://raw.githubusercontent.com/charmplusplus/charm/69c48ad848a26455a33ee736f45c3ef7d64e101b/src/libs/ck-libs/io/fs_parameters.c && cd ../../../.. && \
     cd ../.. && \
     sed -i -E -e 's/^build_mpi\ =\ False/build_mpi\ =\ True/' -e 's/(\s*)self\.mpi\ =\ False/\1self\.mpi\ =\ True/' setup.py &&  \
     sed -i -E -e 's/(\s*cmd = f.\.\/build charm4py.*)(.)/\1 --with-refnum-type=uint\2/' ./setup.py && \
