@@ -96,7 +96,7 @@ RUN wget https://ftp.gnu.org/gnu/glpk/glpk-5.0.tar.gz && \
 #     ./mlnxofedinstall --user-space-only --force --without-ucx-cuda && \
 #     cd .. && \
 #     rm -rf *
-RUN apt -y install doca-ofed
+RUN apt -y install doca-ofed-userspace
 # Install charm4py
 RUN apt-get -y install libzstd-dev && \
     git clone https://github.com/UIUC-PPL/charm4py && \
