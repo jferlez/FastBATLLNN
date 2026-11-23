@@ -215,6 +215,10 @@ class setupCheckerVarsOriginCheck(posetFastCharm.localVar, Chare):
         # self.schedCount += 1
 
 class TLLHypercubeReach(Chare):
+    # A local linear function whose kernel has a norm of at most constFnTol is treated as constant in lower
+    # bound verification (over an input set of radius R its value varies by at most constFnTol * R)
+    constFnTol = 1e-12
+
     # @coro
     def __init__(self,pes):
         self.basePe = 0
@@ -299,15 +303,29 @@ class TLLHypercubeReach(Chare):
             raise ValueError('Input polytope has empty interior!')
         # self.pt = np.full(self.n,0,dtype=np.float64).reshape(-1,1)
 
-        if self.usePosetChecking:
-            # For poset checking:
-            self.checkerLocalVars.initialize(self.selectorSetsFull)
-        else:
-            # For node checking:
-            self.checkerLocalVars.initialize(self.selectorSetsFull,self.hashPElist)
+        # Lower bound verification enumerates the regions of the arrangement of the hyperplanes {l_i(x) = lb}.
+        # A CONSTANT local linear function has no such hyperplane (its normal is zero): it is either below the
+        # bound everywhere or nowhere. So constant functions are kept out of the arrangement, and verifyLB
+        # accounts for them in the selector sets instead (see _lbSelectorSets):
+        #   lbFnIdx[out]     indices of the non-constant functions of output out (the hyperplanes of the poset;
+        #                    hyperplane k is local linear function lbFnIdx[out][k])
+        #   lbConstIdx[out]  indices of its constant functions
+        #   lbSelectorSets   the selector sets (in terms of the hyperplanes of the poset) that the region checkers
+        #                    currently have; None for an output until its sets have been sent
+        self.lbFnIdx = []
+        self.lbConstIdx = []
+        self.lbLocalLinearFns = []
+        for kern, bias in self.localLinearFns:
+            isConst = np.linalg.norm(kern, axis=1) <= self.constFnTol
+            self.lbFnIdx.append(np.nonzero(~isConst)[0])
+            self.lbConstIdx.append(np.nonzero(isConst)[0])
+            self.lbLocalLinearFns.append([kern[self.lbFnIdx[-1],:].copy(), bias[self.lbFnIdx[-1],:].copy()])
+        self.lbSelectorSets = [ \
+                (self.selectorSetsFull[out] if len(self.lbConstIdx[out]) == 0 else None) for out in range(self.m) \
+            ]
+        self._sendLBSelectorSets()
 
-
-        stat = self.poset.initialize(self.localLinearFns, self.pt, self.inputConstraintsA, self.inputConstraintsb, awaitable=True)
+        stat = self.poset.initialize(self.lbLocalLinearFns, self.pt, self.inputConstraintsA, self.inputConstraintsb, awaitable=True)
         stat.get()
 
         stat = self.ubCheckerGroup.initialize(self.localLinearFns, self.pt, self.inputConstraintsA, self.inputConstraintsb, self.selectorSetsFull, awaitable=True)
@@ -318,6 +336,7 @@ class TLLHypercubeReach(Chare):
         self.workerInitTime = 0
         self.cePoint = None
         self.cePointVal = None
+        self.lbRegionsEnumerated = True
 
 
     @coro
@@ -413,6 +432,51 @@ class TLLHypercubeReach(Chare):
             print('***********************************************************')
         return windLB if lb else windUB
 
+    def _sendLBSelectorSets(self):
+        # (an output whose sets have not been determined yet gets an empty list: verifyLB sends its sets before
+        # any region of that output is checked)
+        sets = [(sSets if sSets is not None else []) for sSets in self.lbSelectorSets]
+        if self.usePosetChecking:
+            # For poset checking:
+            self.checkerLocalVars.initialize(sets, awaitable=True).get()
+        else:
+            # For node checking:
+            self.checkerLocalVars.initialize(sets, self.hashPElist, awaitable=True).get()
+
+    def _lbSelectorSets(self, lb, out):
+        # The selector sets of output out for the lower bound lb, with the constant local linear functions
+        # eliminated, in terms of the hyperplanes of the poset (the non-constant functions, renumbered).
+        #
+        # TLL >= lb holds at x iff some min term has all of its functions >= lb at x. Hence
+        #   * a constant function >= lb never makes a min term fail: it is removed from the min terms. (A region
+        #     counts as a counterexample only where its functions are STRICTLY below the bound, so a constant
+        #     that equals the bound is on this side.) A min term that is left without functions is >= lb
+        #     everywhere, and so is the TLL;
+        #   * a min term with a constant function < lb is below the bound everywhere: it can never establish
+        #     the bound, and is removed. If no min term is left, the TLL is < lb everywhere.
+        #
+        # Returns (decided, sets): decided is True/False if the constant functions settle the question (sets is
+        # then None), and None otherwise.
+        const = self.lbConstIdx[out]
+        vals = self.localLinearFns[out][1][const,:].flatten()
+        above = frozenset(int(i) for i in const[vals >= lb])
+        below = frozenset(int(i) for i in const[vals < lb])
+        renumber = {int(i): k for k, i in enumerate(self.lbFnIdx[out])}
+        sets = []
+        seen = set()
+        for sSet in self.selectorSetsFull[out]:
+            if any((int(i) in below) for i in sSet):
+                continue
+            reduced = frozenset(renumber[int(i)] for i in sSet if int(i) not in above)
+            if len(reduced) == 0:
+                return True, None
+            if reduced not in seen:
+                seen.add(reduced)
+                sets.append(type(sSet)(reduced))
+        if len(sets) == 0:
+            return False, None
+        return None, sets
+
     @coro
     def verifyLB(self,lb, out=0, timeout=None, opts={}):
         if out >= self.m:
@@ -422,6 +486,23 @@ class TLLHypercubeReach(Chare):
         self.prefilter = True
         if 'prefilter' in opts:
             self.prefilter = opts['prefilter']
+
+        self.lbRegionsEnumerated = True
+        if len(self.lbConstIdx[out]) > 0:
+            decided, sets = self._lbSelectorSets(lb, out)
+            if decided is not None:
+                # (no region enumeration, and so no LPs, for this bound: see getLBLPCount)
+                self.lbRegionsEnumerated = False
+                if not decided:
+                    # Every min term contains a constant function below the bound, so every point of the input
+                    # polytope is a counterexample
+                    self.cePoint = np.array(self.pt, dtype=np.float64).reshape(self.n,1)
+                    self.cePointVal = self.tll.pointEval(self.cePoint)
+                return decided
+            if self.lbSelectorSets[out] is None or sets != self.lbSelectorSets[out]:
+                # (the sets only change when the bound moves past the value of a constant function)
+                self.lbSelectorSets[out] = sets
+                self._sendLBSelectorSets()
 
         t = time.time()
 
@@ -456,6 +537,10 @@ class TLLHypercubeReach(Chare):
 
     @coro
     def getLBLPCount(self):
+        if not self.lbRegionsEnumerated:
+            # The last lower bound was decided by the constant local linear functions alone (the poset still
+            # has the count of the enumeration before that one)
+            return 0
         return self.poset.getLPCount(ret=True).get()['LPSolverCount']
 
     @coro
