@@ -17,7 +17,7 @@ RUN apt-get update && apt-get -y install software-properties-common && apt-get -
     echo "deb [signed-by=/etc/apt/trusted.gpg.d/GPG-KEY-Mellanox.pub] $DOCA_URL ./" > /etc/apt/sources.list.d/doca.list && \
     apt-get update && \
     apt-get -y upgrade && \
-    apt -y install clang-14 clang-15 clang-18 cmake gfortran gfortran-14 gcc-14 g++-14 libstdc++-14-dev libgsl-dev libcdd-dev libfftw3-dev libsuitesparse-dev git libgmp-dev vim emacs nano screen tmux ipython3 openssh-server sudo curl universal-ctags ripgrep psmisc locales clangd util-linux htop zlib1g zlib1g-dev && \
+    apt -y install bc clang-14 clang-15 clang-18 cmake gfortran gfortran-14 gcc-14 g++-14 libstdc++-14-dev libgsl-dev libcdd-dev libfftw3-dev libsuitesparse-dev git libgmp-dev vim emacs nano screen tmux ipython3 openssh-server sudo curl universal-ctags ripgrep psmisc locales clangd util-linux htop zlib1g zlib1g-dev && \
     apt -y install autoconf libnuma-dev debhelper kmod ethtool libpci3 flex libfuse2 m4 libelf1 lsof libnl-route-3-dev autotools-dev libnuma1 libnl-route-3-200 libusb-1.0-0 tk libnl-3-dev swig tcl libnl-3-200 pciutils udev libltdl-dev libmnl0 bison graphviz automake pkg-config chrpath && \
     curl -sL https://deb.nodesource.com/setup_22.x | bash - && \
     apt -y install nodejs && \
