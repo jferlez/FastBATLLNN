@@ -288,10 +288,10 @@ class TLLHypercubeReach(Chare):
         self.localLinearFns = [ [kernBias[0].copy(), kernBias[1].copy().reshape( (-1,1) )] for kernBias in tll.localLinearFns ]
         self.selectorSetsFull = deepcopy(tll.selectorSets)
 
+        # tll is a TLLnet (one output) or a TLLnetMulti; the outputs of the latter each have their own number of
+        # local linear functions and of selector sets, so there is no N or M of the TLL as a whole here
         self.numOutputs = tll.m
         self.n = tll.n
-        self.N = tll.N
-        self.M = tll.M
         self.m = tll.m
 
         self.inputConstraintsA = np.array(inputConstraints[0])

@@ -40,9 +40,9 @@ def check(name, cond, detail=''):
         failures.append(name)
 
 def makeTLL(outputs):
-    # outputs: list of (kernel rows, biases, selector sets), all with the same number of functions
-    N = len(outputs[0][0]); n = len(outputs[0][0][0]); M = max(len(o[2]) for o in outputs)
-    tll = TLLnet.TLLnet(input_dim=n, output_dim=len(outputs), linear_fns=N, uo_regions=M)
+    # outputs: list of (kernel rows, biases, selector sets), one per output
+    n = len(outputs[0][0][0])
+    tll = TLLnet.TLLnetMulti(input_dim=n, output_dim=len(outputs), linear_fns=[len(o[0]) for o in outputs], uo_regions=[len(o[2]) for o in outputs])
     tll.setLocalLinearFns([[np.ascontiguousarray(np.array(k, dtype=np.float64)), np.ascontiguousarray(np.array(b, dtype=np.float64))] for k, b, _ in outputs])
     tll.setSelectorSets([[frozenset(s) for s in sets] for _, _, sets in outputs])
     return tll

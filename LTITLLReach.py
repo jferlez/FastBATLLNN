@@ -51,7 +51,7 @@ class LTITLLReach(Chare):
 
         self.initialized = False
 
-        assert issubclass(type(tllController),TLLnet.TLLnet) , 'tllController parameter must be a TLLnet object'
+        assert isinstance(tllController,(TLLnet.TLLnet,TLLnet.TLLnetMulti)) , 'tllController parameter must be a TLLnet or a TLLnetMulti object'
 
         self.tllController = tllController
 

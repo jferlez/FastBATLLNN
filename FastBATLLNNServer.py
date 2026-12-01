@@ -1,7 +1,7 @@
 import numpy as np
 import charm4py
 from charm4py import charm, Chare, coro, Reducer, Group, Future, Array, Channel
-import TLLnetIO as TLLnet
+import TLLnetMultiIO
 import posetFastCharm
 import TLLHypercubeReach
 
@@ -167,7 +167,7 @@ class FastBATLLNNServer(Chare):
                     for k in ['A_in', 'b_in']:
                         msg[k] = np.array(msg[k],dtype=np.float64)
 
-                    tll = TLLnet.TLLnet.fromTLLFormat(msg)
+                    tll = TLLnetMultiIO.TLLnetMultiIO.fromTLLFormat(msg)
                     constraints = [msg['A_in'] , msg['b_in']]
                     problemID = msg['id']
                     A_out = msg['A_out']

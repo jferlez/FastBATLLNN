@@ -8,7 +8,7 @@ availableVNNLIB = False
 
 if len(sys.argv) >= 2 and sys.argv[1] == 'setProblem' or sys.argv[0][-min(20,len(sys.argv[0])):] != 'FastBATLLNNClient.py':
 
-    import TLLnetIO as TLLnet
+    import TLLnetMultiIO
     import numpy as np
 
     try:
@@ -24,12 +24,12 @@ if len(sys.argv) >= 2 and sys.argv[1] == 'setProblem' or sys.argv[0][-min(20,len
                 tllDict = tllFile
                 fileID = str(id(tllDict))
             else:
-                tll = TLLnet.TLLnet.fromTLLFormat(tllFile)
+                tll = TLLnetMultiIO.TLLnetMultiIO.fromTLLFormat(tllFile)
                 tllDict = tll.save()
                 fileID = str(tllFile)
         elif onnxFile is not None:
             t = time.time()
-            tll = TLLnet.TLLnet.fromONNX(onnxFile,validateLayers=False)
+            tll = TLLnetMultiIO.TLLnetMultiIO.fromONNX(onnxFile,validateLayers=False)
             tllDict = tll.save()
             print(f'Used {time.time()-t} seconds to import ONNX file...')
             fileID = onnxFile
