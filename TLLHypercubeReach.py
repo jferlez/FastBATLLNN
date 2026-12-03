@@ -526,10 +526,23 @@ class TLLHypercubeReach(Chare):
                 if ce is not None:
                     # ce is now a list of flipped hyperplanes corresponding to a counterexample region (w.r.t. the ORIGINAL constraints)
                     t = time.time()
-                    self.cePoint = self.poset.getConstraintsObject(ret=True).get().regionInteriorPoint(ce)
+                    ceObj = self.poset.getConstraintsObject(ret=True).get()
+                    self.cePoint = ceObj.regionInteriorPoint(ce)
+                    if self.cePoint is None:
+                        # regionInteriorPoint only returns a point whose slack exceeds its tolerance (1e-7): the
+                        # point must be more than that away from every face of the region. A counterexample region
+                        # can be thinner than that and still be a region: where the bound is just above the values
+                        # of the TLL on some piece, the set on which the TLL is below the bound is a sliver. The LP
+                        # behind regionInteriorPoint (findInteriorPointFull) is optimal for such a region, with a
+                        # slack between 0 and that tolerance, and its solution is a point of the region; so that
+                        # point is used, whatever its slack. (The answer of verifyLB does not depend on the point.)
+                        ceStatus, ceSol = region_helpers.findInteriorPointFull(ceObj.getRegionConstraints(ce, allN=False))
+                        if ceStatus == 'optimal' and ceSol is not None:
+                            self.cePoint = np.array(ceSol, dtype=np.float64)[:self.n].reshape(-1,1)
                     #print(f'Used {time.time()-t} seconds to find an interior point.')
                     t = time.time()
-                    self.cePointVal = self.tll.pointEval(self.cePoint)
+                    # (no point at all if that LP fails: getCounterExamplePoint then returns [None, None])
+                    self.cePointVal = self.tll.pointEval(self.cePoint) if self.cePoint is not None else None
                     #print(f'Used {time.time() - t} seconds to evaluate TLL at interior point.')
                     #print(f'Found counterexample TLL({self.cePoint}) = {self.cePointVal}')
                     break
